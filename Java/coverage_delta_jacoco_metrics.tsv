@@ -1,0 +1,90 @@
+Technique	Metric Used	Tool	Example Metric Value	Is Tool Emitting the Metric? (If not, how to calculate)	Method for Calculation	Units the Metric Emits	If Not Using Tool — Formula to Calculate	Description: How We Define Pass or Fail
+Coverage Delta	Coverage Delta %	JaCoCo XML + optional baseline XML; OR diff-coverage-maven-plugin / gw-kit delta-coverage (Gradle)	"JACoCo XML (executed — new report): D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml
+  <report name=""petclinic"">
+  Root <counter type=""LINE"" missed=""17"" covered=""279""/>
+  → LINE% = 100 × 279 / (17+279) = 94.2568%
+
+BASELINE / DELTA:
+  No --baseline file passed to this generator — temporal ΔLINE% not computed in this run.
+
+DIFF-COVERAGE PLUGIN (io.github.surpsg:diff-coverage-maven-plugin, profile **metrics-diff-coverage** on spring-petclinic):
+  Run: mvn -Pmetrics-diff-coverage test diff-coverage:diffCoverage
+  Typical console tail when there is no git diff vs ref: ""| Total | no diff |""
+  With local commits vs base, plugin reports line/branch/instruction ratios on **changed** lines only.
+
+ALTERNATIVE (Gradle): gw-kit/delta-coverage-plugin — same idea (JaCoCo exec + git diff).
+DIFF-COVERAGE OUTPUT DIR not present — no changed-line ratios captured this run."	PARTIAL — JaCoCo emits LINE missed/covered per scope, not “delta %”. Derive Δ by comparing two reports or use a diff-scoped plugin.	"Method 1 (two JaCoCo runs): Check out baseline commit → mvn test jacoco:report → save jacoco.xml as baseline;
+  merge PR → mvn test jacoco:report → new.xml. Parse root LINE counters on both; ΔLINE% = LINE%_new − LINE%_baseline.
+
+Method 2 (changed lines only): Configure diff-coverage-maven-plugin with jacoco.exec + git diff range; read plugin summary for % covered on changed lines.
+
+Worked (if baseline == new file): ΔLINE% = 0.00 pp."	Percentage (%); percentage points (pp) for deltas	ΔLINE% = 100×C_new/(M_new+C_new) − 100×C_base/(M_base+C_base)	"PASS: ΔLINE% ≥ 0 and new LINE% meets team floor (e.g. ≥ 90%) on gated scope
+WARN: −2 pp ≤ ΔLINE% < 0 OR new-code (diff) coverage 70–85% OR baseline XML missing so temporal Δ not scored
+FAIL: ΔLINE% < −2 pp or new-code coverage < policy minimum OR new LINE% clearly under floor with no remediation plan
+
+Result: WARN — no --baseline — temporal ΔLINE% not scored; new LINE% = 94.26% meets 90.0% example floor (single-report only)."
+Coverage Delta	Discovery Power Assessment	JaCoCo + Git + diff-coverage plugin (recommended); JaCoCo alone for whole-project LINE%	"FULL-PROJECT DISCOVERY PROXY (from single JaCoCo report — executed):
+  Root LINE coverage = 94.2568% (executed lines in this test campaign)
+
+PACKAGE SPREAD (structural “where tests reach” — same report):
+  Lowest LINE%: org/springframework/samples/petclinic → 9.09% (missed 10, covered 1)
+  Highest LINE%: org/springframework/samples/petclinic/vet → 100.00%
+
+TRUE “discovery on **changed** lines” requires git diff ∩ line hits — use diff-coverage plugin output, not native jacoco.xml field."	NO — “discovery on new code” needs diff + coverage intersection. JaCoCo XML gives execution on built classes only.	"1. Run tests with jacoco agent. 2. Run diff-coverage with baseRef..headRef. 3. Read % of changed lines with ci>0 / total changed lines.
+
+Worked proxy (single report): root LINE% = 94.26%."	Percentage (%); ratio on changed lines when using diff-coverage	changed_line_coverage = covered_changed ÷ total_changed (from plugin)	"PASS: changed-line coverage ≥ 85% (proxy: whole-project LINE% ≥ 85% when diff plugin not run)
+WARN: 70% ≤ proxy LINE% < 85%
+FAIL: proxy LINE% < 70%
+
+Result: PASS — whole-project LINE% proxy = 94.26% (treated as ≥ 85% discovery proxy band)."
+Coverage Delta	Deployment Readiness Guard	JaCoCo (jacoco:check thresholds) + CI comparing XML or Sonar new-code metrics	"GATE INPUTS (executed from new jacoco.xml root):
+  LINE% = 94.26%   BRANCH% = 84.09%
+  INSTRUCTION% = 90.49%   METHOD% = 89.81%
+
+Typical CI gate: fail build if new report LINE% < threshold OR if ΔLINE% vs main < 0 (when baseline supplied).
+  No baseline — temporal deltas not computed.
+
+sessioninfo (audit): 3 <sessioninfo> element(s) in this report for traceability."	PARTIAL — jacoco:check can enforce min LINE%; “delta vs main” is CI logic comparing two reports or Sonar.	1. Parse root counters. 2. Compare to jacoco:check limits in pom. 3. Optionally fail if ΔLINE% negative vs stored baseline.	Boolean pass/fail in CI; percentages as inputs	pass = (LINE% ≥ min) ∧ (BRANCH% ≥ min_branch) ∧ (optional ΔLINE% ≥ 0)	"PASS: all gates green (LINE% and BRANCH% meet minima, optional ΔLINE% ≥ 0 vs baseline, report has sessioninfo)
+WARN: one metric near floor or baseline missing so only single-report gate evaluated
+FAIL: below minimum LINE/BRANCH floor, regression vs baseline, or broken report metadata
+
+Result: PASS — LINE% = 94.26%, BRANCH% = 84.09%, 3 sessioninfo record(s); no baseline (single-report gate only)."
+Coverage Delta	Ripple Effect Mapping	JaCoCo package counters in jacoco.xml	"PACKAGE-LEVEL RIPPLE (same build — executed):
+  org/springframework/samples/petclinic: LINE%=9.09% (missed 10, covered 1)
+  org/springframework/samples/petclinic/system: LINE%=87.50% (missed 2, covered 14)
+  org/springframework/samples/petclinic/owner: LINE%=97.70% (missed 5, covered 212)
+  org/springframework/samples/petclinic/model: LINE%=100.00% (missed 0, covered 18)
+  org/springframework/samples/petclinic/vet: LINE%=100.00% (missed 0, covered 34)
+
+Interpretation: **system** package lower LINE% than **model**/**vet** indicates where untested paths cluster (“ripple” from shared config / error paths).
+Cross-commit ripple: compare same package counters between baseline.xml and new.xml (not run here unless --baseline)."	NO — Ripple map is derived by diffing package LINE% across reports or ranking packages in one report.	Method 1: Single report — sort packages by LINE% ascending (hotspots). Method 2: Two reports — ΔLINE% per package = pct_new − pct_base.	Percentage (%) per package; pp for deltas	ΔLINE%_pkg = LINE%_new(pkg) − LINE%_baseline(pkg)	"PASS: no business-critical package >10 pp below team average (proxy: mean of package LINE% in this report)
+WARN: one or two packages lag >10 pp below mean without CRITICAL waiver
+FAIL: many packages lag or CRITICAL package below floor
+
+Result: WARN — 1 package(s) >10 pp below mean (78.86%): org/springframework/samples/petclinic."
+Coverage Delta	Fresh Logic Proofing	Git + JaCoCo line table + diff-coverage / Sonar	"FRESH LOGIC (new/changed code) is **not** a native JaCoCo XML aggregate.
+
+Pipeline: git diff --name-only base…head → intersect sourcefile lines with jacoco line elements where ci>0.
+
+Tooling: diff-coverage-maven-plugin, Sonar “Coverage on New Code”, or Codecov PR diff.
+
+This workspace single-report proxy: owner package LINE% = 97.70% (many controller changes land here in typical PRs)."	NO — Derive from diff ∩ per-line ci/mi in jacoco.xml (or plugin that does this join).	1. List changed lines from git. 2. For each (file,line), read <line nr> ci/mi from jacoco.xml. 3. fresh_proof = count(ci>0 on changed) ÷ count(changed lines).	Percentage (%) on changed lines	fresh_coverage = |{changed lines with ci>0}| ÷ |changed lines|	"PASS: ≥ 90% on new/changed lines (proxy: representative package LINE% ≥ 90% when diff not available)
+WARN: 80% ≤ proxy < 90%
+FAIL: proxy < 80%
+
+Result: PASS — owner (or project) LINE% proxy = 97.70% ≥ 90% example target."
+Coverage Delta	Structural Health Benchmarking	JaCoCo jacoco.xml (root + package counters)	"STRUCTURAL COUNTERS (report root — executed):
+  INSTRUCTION: missed=107 covered=1018 → INSTRUCTION% = 90.4889%
+  LINE: missed=17 covered=279 → LINE% = 94.2568%
+  BRANCH: missed=14 covered=74 → BRANCH% = 84.0909%
+  METHOD: missed=11 covered=97 → METHOD% = 89.8148%
+  CLASS: missed=1 covered=21 → CLASS% = 95.4545%
+  COMPLEXITY: missed=25 covered=127 → coverage ratio = 83.5526% (JaCoCo complexity counter)
+
+Benchmark: compare METHOD/CLASS/INSTRUCTION ratios between releases using two XMLs; single snapshot establishes current structural baseline.
+
+Repository validation: spring-petclinic contains instrumentable Java + tests — suitable for JaCoCo and delta workflows."	YES — INSTRUCTION, LINE, BRANCH, METHOD, CLASS counters exist on <report> and <package>.	1. Read root counters. 2. Compute LINE%, BRANCH%. 3. Compare to prior release XML for benchmark trend.	Percentages; integer instruction/line counts	LINE% = 100 × C/(M+C) per scope	"PASS: root LINE% ≥ 90% and BRANCH% ≥ 80% (example policy) with stable METHOD/CLASS counters
+WARN: within ~5 pp of either floor on LINE or BRANCH
+FAIL: clearly below structural floors
+
+Result: PASS — LINE% = 94.26% ≥ 90.0% and BRANCH% = 84.09% ≥ 80.0% (example policy)."

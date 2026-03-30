@@ -1,0 +1,315 @@
+﻿Technique	Metric Used	Tool	Example Metric Value	Is Tool Emitting the Metric? (If not, how to calculate)	Method for Calculation	Units the Metric Emits	If Not Using Tool — Formula to Calculate	Description: How We Define Pass or Fail
+Branch Coverage	Boolean Accuracy Check	SpotBugs	"JACOCO EXECUTION (spring-petclinic — parsed from executed report):
+  path: D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml
+  report name='petclinic'
+  sessioninfo id='mohammed_TUF-16205ea7' start=1774706295732 dump=1774706317569
+  sessioninfo id='mohammed_TUF-4c2d62ab' start=1774710817309 dump=1774710839805
+  sessioninfo id='mohammed_TUF-1b70cbca' start=1774723008942 dump=1774723031523
+  counter type=BRANCH (report roll-up): missed=14 covered=74
+    total branch outcomes = 88
+    Branch% = 100×74/88 = 84.09%
+    Decision gap (miss fraction) = 15.91%
+
+SPOTBUGS (reference artifact — static; not from this JaCoCo run):
+<BugCollection total_bugs=""0"">
+<FindBugsSummary total_classes=""1"" total_bugs=""0"" total_size=""6""
+    java_version=""21.0.10"" cpu_seconds=""8.20"" clock_seconds=""1.95"">
+<ClassStats class=""com.example.App"" bugs=""0""/>
+</FindBugsSummary>
+</BugCollection>
+
+BOOLEAN / DECISION PROBES (JaCoCo line — from execution):
+  PetController.java (owner): line 142 mb=2 cb=2
+
+PACKAGE BRANCH % (executed, lowest first):
+  org/springframework/samples/petclinic/owner: BRANCH missed=14 covered=66 → 82.50%
+  org/springframework/samples/petclinic/model: BRANCH missed=0 covered=4 → 100.00%
+  org/springframework/samples/petclinic/vet: BRANCH missed=0 covered=4 → 100.00%
+
+PetValidator.java (executed method validate): class roll-up includes BRANCH covered=8 missed=0
+  — guards on name / type / birthDate fully exercised in test run"	"NO — SpotBugs does not record which boolean outcome ran. JaCoCo YES for probes: line
+attributes mb, cb and counters type=BRANCH missed/covered. Derive boolean balance per
+line as: both outcomes exercised iff cb>0 and mb==0 for that line’s branch dimension
+(simplified rule; JaCoCo may still show mb>0 with cb>0 when multiple branches exist).
+
+Aggregation: for CRITICAL methods, average or min of per-line balance; combine with
+SpotBugs count of correctness bugs touching the same sourcefile (sample: total_bugs=0)."	"1. Run: mvn test jacoco:report (spring-petclinic) — produces D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml.
+2. Read report-level BRANCH counter: missed=14, covered=74.
+3. For each decision line in sourcefile elements, read mb and cb (executed misses/covers).
+4. Flag lines with mb>0 as having at least one uncovered branch dimension; prefer cb>0
+   to confirm partial exercise (worked data: see high-mb lines in Example column).
+5. Optional SpotBugs: map BugInstance to same file; static count in sample = 0.
+6. Worked project Branch% from this run: 84.09%.
+7. Worked worst package by %: org/springframework/samples/petclinic/owner at 82.50%.
+8. Re-run after adding tests; sessioninfo dump timestamps must advance in CI audit."	SpotBugs: bug integers; JaCoCo: mb/cb integers; Branch%: percent.	"
+Per-line (JaCoCo): line is “both-sided” if cb>0 and mb==0 only when a single pair of
+outcomes exists; multi-branch lines need manual CFG. Project Branch% = 100×covered/(missed+covered).
+"	"PASS: Project Branch% ≥ 90% (org gate) AND
+      0 CRITICAL guard lines with mb>0 and cb=0 (both outcomes required)
+WARN: Branch% 85–89% OR
+      mb>0 only on non-CRITICAL classes with dated test plan
+FAIL: Branch% < 85% OR
+      any CRITICAL boolean/decision line one-sided (mb>0, cb=0) without waiver
+
+Result: WARN — executed Branch% = 84.09%; BRANCH outcomes missed 14 / 88 at report roll-up.
+Fix: Add tests that flip the missing guard outcomes; re-run mvn test jacoco:report; confirm mb/cb pattern on cited line nr in jacoco.xml."
+Branch Coverage	Sequence Integrity Mapping	SpotBugs	"JACOCO EXECUTION (spring-petclinic — parsed from executed report):
+  path: D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml
+  report name='petclinic'
+  sessioninfo id='mohammed_TUF-16205ea7' start=1774706295732 dump=1774706317569
+  sessioninfo id='mohammed_TUF-4c2d62ab' start=1774710817309 dump=1774710839805
+  sessioninfo id='mohammed_TUF-1b70cbca' start=1774723008942 dump=1774723031523
+  counter type=BRANCH (report roll-up): missed=14 covered=74
+    total branch outcomes = 88
+    Branch% = 100×74/88 = 84.09%
+    Decision gap (miss fraction) = 15.91%
+
+SPOTBUGS (reference artifact — static; not from this JaCoCo run):
+<BugCollection total_bugs=""0"">
+<FindBugsSummary total_classes=""1"" total_bugs=""0"" total_size=""6""
+    java_version=""21.0.10"" cpu_seconds=""8.20"" clock_seconds=""1.95"">
+<ClassStats class=""com.example.App"" bugs=""0""/>
+</FindBugsSummary>
+</BugCollection>
+
+EDGE / SEQUENCE WITNESS (JaCoCo — same execution):
+  Use contiguous line nr with ci>0 plus cb>0 on controlling lines to show path taken.
+  Example branch-heavy file (executed): PetController.java class counter BRANCH missed=7 covered=23
+
+Observed high mb lines (partial decision coverage — execution truth):
+  PetController.java (owner): line 142 mb=2 cb=2"	"NO — SpotBugs FindBugsSummary has no execution order. JaCoCo YES: line numbers with
+ci/mb/cb show which probes fired in this JVM run. Derive sequence coverage by mapping
+ordered line hits onto bytecode CFG (tooling or manual) for critical flows."	"1. Export D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml after mvn test jacoco:report.
+2. Pick a flow (e.g. OwnerController.processFindForm); list line nr with ci>0 top-to-bottom.
+3. Mark branch lines where cb>0; ensure successor block lines also ci>0 for the scenario.
+4. Sequence OK if every required edge on the path has cb>0 on its guard and following lines run.
+5. SpotBugs static conflicts: count BugInstance contradictory to path — 0 in reference XML.
+6. Worked: project BRANCH covered=74 missed=14.
+7. Drill into worst package: org/springframework/samples/petclinic/owner.
+8. Attach sessioninfo ids to test report for audit replay."	Path witnesses: line/branch counts; SpotBugs: defect count.	"
+sequence_ok(path) = AND over required edges e: branch_probe(e) covered AND successor_lines covered
+(derived from jacoco line data + CFG; not a single JaCoCo field).
+"	"PASS: All CRITICAL controller flows show required edge sequence in one execution
+      (guard line cb>0 AND successor block lines ci>0 for that scenario)
+WARN: 1+ secondary flow with incomplete sequence OR
+      aggregate Branch% 84.09% OK but package owner still drives worst mb in HTML
+FAIL: Mandatory path broken (e.g. guard never taken but downstream expected) OR
+      SpotBugs static contradicts reachable path AND tests claim coverage
+
+Result: WARN — project Branch% 84.09% after tests; inspect jacoco branch view for owner and high-mb lines in Example.
+Fix: Add end-to-end scenario tests for the missing edge chain; rerun suite; diff jacoco.xml sessioninfo and BRANCH counters against prior build."
+Branch Coverage	Iteration Boundary Verification	SpotBugs	"JACOCO EXECUTION (spring-petclinic — parsed from executed report):
+  path: D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml
+  report name='petclinic'
+  sessioninfo id='mohammed_TUF-16205ea7' start=1774706295732 dump=1774706317569
+  sessioninfo id='mohammed_TUF-4c2d62ab' start=1774710817309 dump=1774710839805
+  sessioninfo id='mohammed_TUF-1b70cbca' start=1774723008942 dump=1774723031523
+  counter type=BRANCH (report roll-up): missed=14 covered=74
+    total branch outcomes = 88
+    Branch% = 100×74/88 = 84.09%
+    Decision gap (miss fraction) = 15.91%
+
+SPOTBUGS (reference artifact — static; not from this JaCoCo run):
+<BugCollection total_bugs=""0"">
+<FindBugsSummary total_classes=""1"" total_bugs=""0"" total_size=""6""
+    java_version=""21.0.10"" cpu_seconds=""8.20"" clock_seconds=""1.95"">
+<ClassStats class=""com.example.App"" bugs=""0""/>
+</FindBugsSummary>
+</BugCollection>
+
+LOOP / ITERATION BRANCHES (executed mb/cb on line elements):
+  Owner.java getPet(Integer): BRANCH missed=2 covered=4 (method roll-up) — exit/continue paths unevenly hit
+  VisitController.java loadPetWithVisit line 70: mb=1 cb=1 (both loop/guard outcomes exercised)
+
+Class-level BRANCH (execution totals):
+  PetController: missed=7 covered=23
+  Owner: missed=5 covered=13"	"NO — SpotBugs summary lacks iteration counts. PARTIAL — loop BugInstance possible; sample 0.
+JaCoCo YES — BRANCH counters on methods and mb/cb on lines reflect how often loop decisions toggled in this run."	"1. Run full test suite; capture D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml.
+2. Identify loop headers (source): map to line nr; read mb, cb from jacoco.xml.
+3. Require tests that hit 0 / 1 / N iterations where policy demands; verify cb covers multiple outcomes.
+4. Method roll-up: read method/counter type=BRANCH (e.g. Owner.getPet(Integer) missed=2 covered=4).
+5. SpotBugs: enumerate loop-pattern bugs — 0 in supplied static sample.
+6. Worked project totals: missed=14 covered=74.
+7. Compare sprint-over-sprint mb on same line nr for regression.
+8. Pair with performance tests if infinite-loop risk is flagged statically later."	Method/class BRANCH counters; line mb/cb.	"
+iteration_adequacy = policy table keyed by (class, method) with required (mb,cb) patterns satisfied.
+"	"PASS: CRITICAL loop headers (policy list) have BRANCH mb=0 OR
+      waivers with 0/1/N iteration tests on record
+WARN: mb>0 only on legacy / non-safety loops OR
+      class-level BRANCH missed ≤ 8 project-wide with remediation sprint
+FAIL: SpotBugs IL_INFINITE_LOOP (or equivalent) open OR
+      safety loop guard permanently one-sided AND mb>0
+
+Result: WARN — executed project BRANCH missed=14 covered=74; see PetController / Owner roll-ups in Example.
+Fix: Parameterize tests for 0 / 1 / many iterations; target methods with method-level BRANCH missed in jacoco HTML; re-execute and verify mb drops."
+Branch Coverage	Boundary Failure Identification	SpotBugs	"JACOCO EXECUTION (spring-petclinic — parsed from executed report):
+  path: D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml
+  report name='petclinic'
+  sessioninfo id='mohammed_TUF-16205ea7' start=1774706295732 dump=1774706317569
+  sessioninfo id='mohammed_TUF-4c2d62ab' start=1774710817309 dump=1774710839805
+  sessioninfo id='mohammed_TUF-1b70cbca' start=1774723008942 dump=1774723031523
+  counter type=BRANCH (report roll-up): missed=14 covered=74
+    total branch outcomes = 88
+    Branch% = 100×74/88 = 84.09%
+    Decision gap (miss fraction) = 15.91%
+
+SPOTBUGS (reference artifact — static; not from this JaCoCo run):
+<BugCollection total_bugs=""0"">
+<FindBugsSummary total_classes=""1"" total_bugs=""0"" total_size=""6""
+    java_version=""21.0.10"" cpu_seconds=""8.20"" clock_seconds=""1.95"">
+<ClassStats class=""com.example.App"" bugs=""0""/>
+</FindBugsSummary>
+</BugCollection>
+
+BOUNDARY COMPARISON LINES (executed):
+  PetTypeFormatter.java line 48: mb=1 cb=1 — both sides of null/text guard hit
+  Owner.java line 138–139: mb=1 cb=3 each — multi-branch pet lookup partially missed (method BRANCH missed=2 covered=4)
+
+One-sided branch lines (mb>0, cb==0) in this execution:
+  (no one-sided branch lines: every probed branch has cb>0)"	"PARTIAL — SpotBugs emits boundary bugs via BugInstance when present; reference sample total_bugs=0.
+JaCoCo YES — mb/cb on comparator lines record executed branch outcomes for this JVM run."	"1. Parse sourcefile line entries with mb+cb from executed jacoco.xml.
+2. Correlate comparator lines with business rules (quantity, dates, ids).
+3. Cross SpotBugs boundary-type findings (none in sample) with same line numbers.
+4. Worked one-sided lines from execution: see Example column list (count=0).
+5. Worked project gap: 15.91% of branch outcomes missed overall.
+6. Rank files by sum(mb) descending within CRITICAL modules.
+7. Add edge-case tests; goal mb→0 for target lines.
+8. Re-parse XML in CI and diff against baseline branch counters."	Counts of one-sided lines; percent gaps.	"
+boundary_branch_health = 1 − (Σ mb on comparator lines in scope) / (Σ (mb+cb) on those lines)
+"	"PASS: 0 SpotBugs boundary/correctness bugs (rank ≤9) on CRITICAL modules AND
+      0 comparator lines with mb>0 and cb=0 in those modules (executed jacoco.xml)
+WARN: 1+ one-sided branch lines (mb>0, cb=0) on non-CRITICAL code OR
+      SpotBugs boundary bugs only in baseline with expiry
+FAIL: Any release-stopping SpotBugs boundary bug on hot path OR
+      CRITICAL comparator line one-sided in this execution
+
+Result: WARN — one-sided branch lines (mb>0, cb=0) in full report: 0; project BRANCH gap 15.91%.
+Fix: Add boundary-value tests (null, min, max, empty); rerun mvn test jacoco:report; verify cb increments and mb→0 on target line nr."
+Branch Coverage	Branch Misdirection Discovery	SpotBugs	"JACOCO EXECUTION (spring-petclinic — parsed from executed report):
+  path: D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml
+  report name='petclinic'
+  sessioninfo id='mohammed_TUF-16205ea7' start=1774706295732 dump=1774706317569
+  sessioninfo id='mohammed_TUF-4c2d62ab' start=1774710817309 dump=1774710839805
+  sessioninfo id='mohammed_TUF-1b70cbca' start=1774723008942 dump=1774723031523
+  counter type=BRANCH (report roll-up): missed=14 covered=74
+    total branch outcomes = 88
+    Branch% = 100×74/88 = 84.09%
+    Decision gap (miss fraction) = 15.91%
+
+SPOTBUGS (reference artifact — static; not from this JaCoCo run):
+<BugCollection total_bugs=""0"">
+<FindBugsSummary total_classes=""1"" total_bugs=""0"" total_size=""6""
+    java_version=""21.0.10"" cpu_seconds=""8.20"" clock_seconds=""1.95"">
+<ClassStats class=""com.example.App"" bugs=""0""/>
+</FindBugsSummary>
+</BugCollection>
+
+BRANCH MISALIGNMENT SIGNALS (execution):
+  PetController.java: class BRANCH missed=7 covered=23 — several decision edges still miss in suite
+  OwnerController.java: BRANCH missed=0 covered=14 — aligned with tests for this run
+
+Static overlay (SpotBugs sample): total_bugs=0 — no DEAD_CODE / useless control on com.example.App slice
+
+High-mb lines (where JaCoCo still sees missed outcomes):
+  PetController.java (owner): line 142 mb=2 cb=2"	"NO — SpotBugs does not publish a “misdirection” score. DERIVE execution profile from JaCoCo
+mb vs cb per line and method-level BRANCH missed/covered; use SpotBugs only for contradictory static hints."	"1. mvn test jacoco:report → D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml.
+2. Sort methods by BRANCH missed desc (HTML or XML): e.g. PetController missed=7.
+3. Compare product behavior spec vs dominant path (manual/architecture review).
+4. SpotBugs: scan BugInstance for unreachable / duplicate branch — 0 in sample XML.
+5. Optional PIT: survived condition mutants line up with high-mb JaCoCo lines.
+6. Worked aggregate: missed 14 / 88 outcomes (15.91% gap).
+7. Tie-break with git churn on files owning high-miss methods.
+8. Close loop: tests should shrink mb until policy satisfied."	Miss ratios; class BRANCH missed/covered.	"
+misdirection_risk ∝ Σ BRANCH missed (weighted by CRITICAL flag) / Σ BRANCH total
+"	"PASS: 0 CRITICAL classes with BRANCH missed > 0 after policy exclusions AND
+      SpotBugs reports 0 control-flow blockers on those classes
+WARN: Non-CRITICAL classes carry residual BRANCH missed (e.g. PetController-style) OR
+      1+ survived condition mutants (PIT) on non-hot code with plan
+FAIL: Spec default path disagrees with dominant mb/cb profile OR
+      SpotBugs DEAD_CODE on path tests claim to cover OR
+      CRITICAL class BRANCH missed > threshold
+
+Result: WARN — execution leaves 14 branch outcomes missed project-wide; see class roll-ups in Example.
+Fix: Add integration tests for opposite branches; optionally run PIT on touched methods; archive new jacoco.xml with sessioninfo for audit."
+Branch Coverage	Decision Coverage Gap Analysis	SpotBugs	"JACOCO EXECUTION (spring-petclinic — parsed from executed report):
+  path: D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml
+  report name='petclinic'
+  sessioninfo id='mohammed_TUF-16205ea7' start=1774706295732 dump=1774706317569
+  sessioninfo id='mohammed_TUF-4c2d62ab' start=1774710817309 dump=1774710839805
+  sessioninfo id='mohammed_TUF-1b70cbca' start=1774723008942 dump=1774723031523
+  counter type=BRANCH (report roll-up): missed=14 covered=74
+    total branch outcomes = 88
+    Branch% = 100×74/88 = 84.09%
+    Decision gap (miss fraction) = 15.91%
+
+SPOTBUGS (reference artifact — static; not from this JaCoCo run):
+<BugCollection total_bugs=""0"">
+<FindBugsSummary total_classes=""1"" total_bugs=""0"" total_size=""6""
+    java_version=""21.0.10"" cpu_seconds=""8.20"" clock_seconds=""1.95"">
+<ClassStats class=""com.example.App"" bugs=""0""/>
+</FindBugsSummary>
+</BugCollection>
+
+DECISION GAP BY PACKAGE (executed BRANCH counters):
+  org/springframework/samples/petclinic/owner: BRANCH missed=14 covered=66 → 82.50%
+  org/springframework/samples/petclinic/model: BRANCH missed=0 covered=4 → 100.00%
+  org/springframework/samples/petclinic/vet: BRANCH missed=0 covered=4 → 100.00%
+
+Project roll-up gap: 15.91% of branch outcomes missed
+  (= 100 × 14 / 88)"	NO — SpotBugs does not output decision gap. YES — JaCoCo BRANCH missed/covered at report and package scope for this execution.	"1. Read report-level counter type=BRANCH from executed jacoco.xml.
+2. gap_ratio = missed / (missed + covered) → 15.91% for this run.
+3. Repeat per package; identify worst % (see Example).
+4. Align jacoco:check limit with same rollup rule as step 1–3.
+5. SpotBugs: informational only for gap math.
+6. Worked numeric: missed=14, covered=74.
+7. Trend: store (missed,covered) per build id in dashboard.
+8. FAIL pipeline if gap_ratio > threshold on CRITICAL scope."	Ratio 0–1 or percent gap.	gap_ratio = BRANCH_missed / (BRANCH_missed + BRANCH_covered)	"PASS: Project decision-gap ≤ 10% AND
+      every CRITICAL package gap ≤ 5%
+WARN: Project gap > 10% but ≤ 18% with downward trend OR
+      1+ non-CRITICAL package above cap only
+FAIL: Project gap > 18% OR
+      any CRITICAL package gap above policy cap
+
+Result: WARN — executed gap = 15.91% (= 100 × 14 / 88); see package table in Example.
+Fix: Prioritize packages with lowest Branch% in jacoco report; add decision-table tests; re-run until gap meets PASS band."
+Branch Coverage	Branch Coverage %	SpotBugs	"JACOCO EXECUTION (spring-petclinic — parsed from executed report):
+  path: D:\Java\spring-petclinic\target\site\jacoco\jacoco.xml
+  report name='petclinic'
+  sessioninfo id='mohammed_TUF-16205ea7' start=1774706295732 dump=1774706317569
+  sessioninfo id='mohammed_TUF-4c2d62ab' start=1774710817309 dump=1774710839805
+  sessioninfo id='mohammed_TUF-1b70cbca' start=1774723008942 dump=1774723031523
+  counter type=BRANCH (report roll-up): missed=14 covered=74
+    total branch outcomes = 88
+    Branch% = 100×74/88 = 84.09%
+    Decision gap (miss fraction) = 15.91%
+
+SPOTBUGS (reference artifact — static; not from this JaCoCo run):
+<BugCollection total_bugs=""0"">
+<FindBugsSummary total_classes=""1"" total_bugs=""0"" total_size=""6""
+    java_version=""21.0.10"" cpu_seconds=""8.20"" clock_seconds=""1.95"">
+<ClassStats class=""com.example.App"" bugs=""0""/>
+</FindBugsSummary>
+</BugCollection>
+
+BRANCH COVERAGE % (executed — report roll-up):
+  Branch% = 84.09%
+  missed=14 covered=74 total outcomes=88
+
+Compare — SpotBugs reference cannot produce this % (no BRANCH counter in BugCollection)."	NO — SpotBugs. YES — JaCoCo when jacoco.xml generated after mvn test jacoco:report; field is counter type=BRANCH on report element.	"1. mvn test jacoco:report (spring-petclinic).
+2. Parse <report><counter type=""BRANCH"" missed=""M"" covered=""C""/></report> — worked: M=14, C=74.
+3. Branch% = 100×C/(M+C) → 84.09% (this execution).
+4. Multi-module: sum M and C before % if policy says so (match jacoco:check).
+5. Store sessioninfo ids next to % for audit (mohammed_TUF-16205ea7).
+6. SpotBugs XML archived separately — does not change Branch%.
+7. Diff % between branches via stored XML artifacts only.
+8. Gate release on min Branch% + max gap policy together."	Percent 0–100 from JaCoCo BRANCH.	BranchCoverage% = 100 × BRANCH_covered / (BRANCH_missed + BRANCH_covered)	"PASS: Project Branch% ≥ 90% AND
+      all CRITICAL modules ≥ module floor (per policy)
+WARN: Project Branch% 85–89% AND
+      remediation date + owner recorded OR
+      1 non-critical module below floor only
+FAIL: Project Branch% < 85% OR
+      any CRITICAL module below floor OR
+      SpotBugs release-stop bug open on branch-hotspot file (parallel gate)
+
+Result: FAIL — Branch% = 84.09% from JaCoCo BRANCH counter (missed=14, covered=74); SpotBugs XML alone cannot produce this value.
+Fix: Follow jacoco HTML red branches; add tests; set jacoco:check BRANCH limits to match PASS rule; store spotbugsXml.xml + jacoco.xml under same git SHA for audit."

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>tools.coverage</groupId>
+    <artifactId>java-tool-suite</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>jpf-path-coverage-docs</artifactId>
+  <name>jpf-path-coverage-docs</name>
+  <packaging>pom</packaging>
+  <description>Documentation-only module: Java Pathfinder + Symbolic PathFinder are built from upstream sources, not from this repo.</description>
+</project>

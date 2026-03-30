@@ -1,0 +1,231 @@
+Technique	Metric Used	Tool	Example Metric Value	Is Tool Emitting the Metric? (If not, how to calculate)	Method for Calculation	Units the Metric Emits	If Not Using Tool — Formula to Calculate	Description: How We Define Pass or Fail
+All Uses Coverage	Data Processing Validation	JaCoCo jacoco.xml (execution) + static DU / ba-dua for true use sets	"REPOSITORY / ARTIFACT VALIDATION (All Uses Coverage — Java):
+1) spring-petclinic (d:\Java\spring-petclinic):
+   • Source suitable: YES for **pilot** data-flow examples — e.g. NamedEntity.java defines field `name` and **uses** it in getName/setName/toString (including a null branch on the use of getName()).
+   • Expected for metrics: compiled `.class` + **jacoco.xml** after `mvn test jacoco:report` (line probes: nr,mi,ci,mb,cb; counters at report/package/class/method).
+   • jacoco.xml present in workspace: YES — d:\Java\spring-petclinic\target\site\jacoco\jacoco.xml.
+   • NamedEntity.java on disk: YES — d:\Java\spring-petclinic\src\main\java\org\springframework\samples\petclinic\model\NamedEntity.java.
+
+2) commons-lang (d:\Java\commons-lang):
+   • Source tree: YES — d:\Java\commons-lang\src\main\java.
+   • jacoco.xml: YES — d:\Java\commons-lang\target\site\jacoco\jacoco.xml.
+
+TRUE All-Uses % needs a **static use set U** (def→use pairs or use sites) from ASM-DefUse / Spoon / ba-dua, then join with execution. JaCoCo XML does **not** enumerate uses; it instruments **lines/branches/instructions** only — tables below use JaCoCo as **execution witness** plus explicit proxies.
+
+JACOCO REPORT USED: D:\Java\commons-lang\target\site\jacoco\jacoco.xml
+  report name=""Apache Commons Lang""
+  Root counters (example types): LINE missed=568 covered=15780 → 96.5256%
+    BRANCH missed=667 covered=9152 → 93.2070%
+    INSTRUCTION missed=2685 covered=74579 → 96.5249%
+
+SESSIONINFO (sample):
+  id=""mohammed_TUF-59f1be53"" start=""1774706394405"" dump=""1774706672595""
+
+PILOT SOURCEFILE: StringUtils.java — per-line probes (nr, mi, ci, mb, cb):
+  line 166: mi=0 ci=2 mb=0 cb=0
+  line 206: mi=0 ci=4 mb=0 cb=0
+  line 238: mi=0 ci=6 mb=0 cb=0
+  line 276: mi=0 ci=6 mb=0 cb=0
+  line 314: mi=0 ci=6 mb=0 cb=0
+  line 355: mi=0 ci=3 mb=0 cb=2
+  line 356: mi=0 ci=2 mb=0 cb=0
+  line 358: mi=0 ci=2 mb=0 cb=2
+  line 359: mi=0 ci=2 mb=0 cb=0
+  line 361: mi=0 ci=3 mb=0 cb=0
+  line 362: mi=0 ci=4 mb=0 cb=0
+  line 363: mi=0 ci=6 mb=0 cb=0
+  line 365: mi=0 ci=3 mb=0 cb=2
+  line 366: mi=0 ci=13 mb=0 cb=0
+  line 368: mi=0 ci=3 mb=0 cb=0
+  line 369: mi=0 ci=3 mb=0 cb=2
+  line 370: mi=0 ci=2 mb=0 cb=0
+  line 372: mi=0 ci=7 mb=0 cb=2
+  line 373: mi=0 ci=15 mb=0 cb=0
+  line 375: mi=0 ci=5 mb=0 cb=2
+  line 376: mi=0 ci=14 mb=0 cb=0
+  line 378: mi=0 ci=3 mb=0 cb=2
+  line 379: mi=0 ci=13 mb=0 cb=0
+  line 381: mi=0 ci=16 mb=0 cb=0
+  line 416: mi=0 ci=22 mb=0 cb=6
+  … (1474 more lines)
+
+AGGREGATES FOR PROXIES:
+  Ghost lines (mi>0, ci=0): 568  |  Branch lines (mb+cb>0): 3970
+  Branch-balanced lines (mb=0, cb>0): 3449  |  One-sided (mb>0, cb=0): 47
+  High mi partial lines (mi≥4, ci>0): 19"	PARTIAL — JaCoCo validates **execution on bytecode lines**, not a labeled “data processing” metric. Formal validation pairs static defs/uses with runtime hits.	"Method 1 (primary — this repo run):
+  1) Open D:\Java\commons-lang\target\site\jacoco\jacoco.xml and locate <report name=""…"">.
+  2) Read <counter type=""LINE"" missed=""568"" covered=""15780""/> → executable lines = 568+15780 = 16348.
+  3) LINE% = 100 × 15780 ÷ (568+15780) = 96.5256% (this build: 96.53%).
+  4) Read <counter type=""INSTRUCTION"" missed=""2685"" covered=""74579""/> → INSTRUCTION% = 100 × 74579 ÷ (2685+74579) = 96.5249%.
+  5) Read <sessioninfo id=""…"" start=""…"" dump=""…""/> — this report has 1 session block(s); first id='mohammed_TUF-59f1be53', dump−start ≈ 278.2s.
+Method 2 (formal data-flow validation): export use sites |U| from ASM-DefUse/Spoon/ba-dua on the same bytecode revision; mark a use witnessed only if your policy’s probes (line/branch) are satisfied in this XML.
+Worked (this jacoco.xml): LINE%=96.53%, INSTRUCTION%=96.52%, sessions=1."	Percentages; integer probes; session timestamps	processing_ok = policy(LINE%, INSTRUCTION%, session count, static DU agreement)	"PASS: Execution witness shows high LINE% on data-transform paths AND session-bound XML
+WARN: LINE% acceptable but heavy INSTRUCTION misses on data-heavy methods OR single session only
+FAIL: Cannot load jacoco.xml / zero executable lines / no sessioninfo
+
+Result: PASS — LINE%=96.53%, 1 session(s), executable lines=16348; pilot StringUtils.java excerpt in Example."
+All Uses Coverage	Logic Influence Assessment	JaCoCo BRANCH + line mb/cb	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+FOCUS: predicates that gate whether a **use** of a value runs (branch outcomes); pilot branch lines listed in row 1."	NO — “logic influence” is derived: mb/cb on lines that control data-flow paths.	"Method 1 (project BRANCH roll-up — this repo):
+  1) At report root read <counter type=""BRANCH"" missed=""667"" covered=""9152""/>.
+  2) BRANCH% = 100 × 9152 ÷ (667+9152) = 93.2070% (this build: 93.21%).
+Method 2 (guard / logic influence on uses):
+  1) Map a source predicate to <line nr=""…"" mb=""…"" cb=""…""/> under package/class/sourcefile.
+  2) Example from this report: pilot StringUtils.java line 355: mb=0 cb=2 — interpret mb as missed branch outcomes, cb as covered outcomes on that line.
+Worked (this jacoco.xml): BRANCH%=93.21%; pilot StringUtils.java line 355: mb=0 cb=2."	Branch integers per line; BRANCH% rollup	influence_ok(line) = policy on mb,cb for guards that affect uses	"PASS: BRANCH% meets floor AND pilot branch lines show mb=0 where dual outcomes required
+WARN: BRANCH% near floor OR isolated mb>0 on guards influencing data uses
+FAIL: Critical predicates one-sided (mb>0, cb=0) on data-dependent branches
+
+Result: WARN — BRANCH%=93.21%; inspect mb/cb on guards affecting uses."
+All Uses Coverage	Path Correlation Mapping	JaCoCo line + branch probes (CFG path proxy)	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+INTERPRETATION: sequences of ci>0 lines + balanced branches approximate **correlated paths** to use sites; not full path enumeration."	NO — explicit path IDs absent; correlate static path set with probe satisfaction.	"Method 1 (JaCoCo path proxy used in this table — full XML scan):
+  1) For every <line> under package/sourcefile, if mb+cb>0 count as branch-instrumented line → this repo: 3970 lines.
+  2) If mb=0 and cb>0 count as “all recorded branch sides covered” → 3449 lines.
+  3) Proxy% = 100 × 3449 ÷ 3970 = 86.8766% (rounded 86.88%).
+Method 2 (strict path correlation): build path set P from CFG tool; for each path require mapped lines/branches satisfied in jacoco.xml; path_corr% = satisfied_paths ÷ |P| (not computed in this generator).
+Worked (this jacoco.xml): 3449/3970 = 86.88%."	Path counts; satisfaction ratio	path_corr% = |paths with all probes hit| ÷ |P|	"PASS: Path proxy ≥85% of branch-instrumented lines fully hit (mb=0, cb>0)
+WARN: 70–85% OR legacy debt documented
+FAIL: <70% — many decision paths not witnessed
+
+Result: PASS — path correlation proxy=86.88% (3449/3970 lines)."
+All Uses Coverage	Comprehensive Data Proofing	JaCoCo LINE + BRANCH + INSTRUCTION rollups	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+“Comprehensive proof” proxy: combine LINE% and BRANCH% on scope — dual witness that data-bearing statements and decisions were exercised."	PARTIAL — Proof is team policy combining counters; JaCoCo does not know “data” vs “control” abstractly.	"Method 1 (dual witness — this repo):
+  1) LINE% from root = 96.5256% (missed 568, covered 15780).
+  2) BRANCH% from root = 93.2070% (missed 667, covered 9152).
+  3) INSTRUCTION% from root = 96.5249% (missed 2685, covered 74579).
+  4) Composite used in policy example: min(LINE%, BRANCH%) = min(96.53%, 93.21%) = 93.21%.
+Method 2 (per-package): repeat step 1–2 on each <package> counter type LINE/BRANCH; gate packages below floor individually.
+Worked (this jacoco.xml): min(LINE%,BRANCH%)=93.21%."	Percents; optional package table	proof_score = f(LINE%, BRANCH%, INSTRUCTION%)	"PASS: min(LINE%, BRANCH%) ≥ example dual threshold (e.g. 88/78) on gated scope
+WARN: one dimension lags with remediation plan
+FAIL: both LINE and BRANCH weak on scope under test
+
+Result: PASS — min(LINE%,BRANCH%)=93.21%."
+All Uses Coverage	Data Flow Gap Analysis	JaCoCo ghost lines + high-mi partial lines	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+GAPS: lines never hit (ghost) or partially hit (high mi with some ci) imply **possible** missed uses on those lines (high_mi_partial=19)."	YES — mi,ci per line are native; rank by mi and ghost status.	"Method 1 (ghost lines — this repo XML scan):
+  1) Count <line> where mi>0 and ci=0 → ghost_total = 568.
+  2) Executable line pool from root LINE counter: 568+15780 = 16348.
+  3) Ghost rate = 100 × 568 ÷ 16348 = 3.4744% (rounded 3.47%).
+Method 2 (use-level gaps): intersect ghost line set with static use→line map; gap_uses = |{uses whose line is ghost}|.
+Method 3 (heavy partial): count lines with mi≥4 and ci>0 → this repo: 19 lines (possible partial instruction coverage on those lines).
+Worked (this jacoco.xml): ghosts=568, ghost_rate=3.47%, high_mi_partial=19."	Line counts; mi integers	gap_lines = |{{lines: ghost ∨ heavy partial}} ∩ uses_scope|	"PASS: ghost lines ≤ policy cap (e.g. ≤15) on production scope
+WARN: moderate ghosts OR clustered in legacy package
+FAIL: large ghost count on hot modules
+
+Result: FAIL — ghost lines=568."
+All Uses Coverage	Ambiguity Resolution	JaCoCo branch probes mb/cb	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+AMBIGUITY PROXY: both branch outcomes exercised (cb>0, mb→0) reduces ambiguity about which **use** path ran; one_sided=47."	PARTIAL — Resolved ambiguity needs spec + tests; JaCoCo shows probe balance only.	"Method 1 (one-sided branch lines — this repo):
+  1) Scan all <line> elements; count where mb>0 and cb=0 → one_sided = 47.
+  2) Optional: restrict scan to CRITICAL sourcefiles per policy (not done here — project-wide count).
+Method 2 (per guard): for line nr L read mb,cb; FAIL if policy requires dual outcomes and mb>0 with cb=0.
+Worked (this jacoco.xml): one_sided branch lines = 47."	Counts of one-sided vs balanced lines	ambiguous_ok = NOT (mb>0 ∧ cb=0) on required guards	"PASS: one-sided branch lines (mb>0,cb=0) = 0 on CRITICAL guards
+WARN: ≤5 project-wide on non-critical code
+FAIL: many one-sided lines OR CRITICAL comparator never flips
+
+Result: FAIL — 47 one-sided branch line(s)."
+All Uses Coverage	Inter-procedural Tracking	JaCoCo method/class LINE counters + call-stack tests (manual/IT)	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+INTER-PROCEDURAL: JaCoCo aggregates per method — example worst LINE misses:
+  package='org/apache/commons/lang3/reflect' method='getTypeArguments' LINE missed=13 covered=4"	NO — No dynamic call-graph edge coverage in jacoco.xml; use method counters + integration tests.	"Method 1 (worst method by LINE missed — this repo):
+  1) Iterate every <method> under <class> under <package>.
+  2) Read <counter type=""LINE"" missed=""M"" covered=""C""/> on each method; track maximum M.
+  3) This build: maximum LINE missed = 13 on method 'getTypeArguments' in class 'TypeUtils' (package 'org/apache/commons/lang3/reflect'), with LINE covered = 4 on that method.
+Method 2 (remediation): add tests from public/API entrypoints that invoke call chains reaching TypeUtils.getTypeArguments; re-run jacoco:report and diff M.
+Worked (this jacoco.xml): worst hotspot TypeUtils.getTypeArguments LINE missed=13, covered=4."	LINE missed/covered per method	track_ok = callee LINE gaps cleared for CRITICAL call edges	"PASS: worst method LINE missed ≤ policy (e.g. ≤8) after exclusions OR covered call graph to pilot
+WARN: single heavy method with misses but isolated
+FAIL: callee-heavy methods dominate misses without IT coverage
+
+Result: WARN — worst method LINE missed=13 (TypeUtils.getTypeArguments)."
+All Uses Coverage	Ghost Use Identification	JaCoCo ghost lines (mi>0, ci=0) + static use map	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+GHOST **USE** (strict): requires static map of use sites → lines; ghost line ∩ use site = unexecuted use.
+This report lists **ghost lines** project-wide: 568"	PARTIAL — JaCoCo gives ghost **lines**; “ghost use” needs static use→line binding.	"Method 1 (ghost lines only — JaCoCo, this repo):
+  1) ghost_lines = 568 (mi>0, ci=0 project-wide as scanned from XML).
+  2) ghost_rate = 100 × 568 ÷ 16348 = 3.47%.
+Method 2 (ghost **uses** — requires extra tool):
+  1) Static DU export: list each use u with (class, line).
+  2) ghost_uses = count of u where line(u) appears as ghost in step 1.
+Worked JaCoCo-only (this XML): 568 ghost lines; rate 3.47%. Formal ghost-use count needs DU join (not in jacoco.xml)."	Integer ghost use count (after join)	|{{uses on lines with mi>0,ci=0}}|	"PASS: 0 ghost lines on modules tagged CRITICAL for use-witness
+WARN: bounded ghosts with backlog
+FAIL: ghost rate high on API surface
+
+Result: WARN — ghost rate=3.47% (568 lines)."
+All Uses Coverage	Data Integrity Audit	JaCoCo sessioninfo + report metadata + CI SHA (external)	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+AUDIT: sessioninfo ties XML to jacoco.exec dump window; pair with git SHA in CI for integrity.
+Sessions in XML: 1"	YES — sessioninfo id/start/dump; full chain is CI policy.	"Method 1 (XML fields — this repo):
+  1) Count <sessioninfo> elements → 1.
+  2) Read report @name → 'Apache Commons Lang'.
+  3) Verify root LINE missed+covered = 568+15780 = 16348 > 0.
+  4) First session: id='mohammed_TUF-59f1be53', start=1774706394405, dump=1774706672595 (epoch ms).
+Method 2 (CI integrity): sha256sum jacoco.xml; store with git SHA and JaCoCo plugin version from the build that produced target/site/jacoco/.
+Worked (this jacoco.xml): 1 session(s); report name present; LINE total 16348."	Strings; epoch ms	integrity_ok = (hash match) ∧ (session matches pipeline)	"PASS: ≥1 sessioninfo, report name set, root counters self-consistent
+WARN: single session or missing optional metadata
+FAIL: no sessioninfo / empty LINE counter
+
+Result: PASS — report='Apache Commons Lang', sessions=1, LINE total=16348."
+All Uses Coverage	All-Uses Coverage %	Static DU / ba-dua (|U|) + JaCoCo execution witness	"(Same jacoco.xml as row “Data Processing Validation”: D:\Java\commons-lang\target\site\jacoco\jacoco.xml; report=""Apache Commons Lang"".)
+
+ROLL-UPS: LINE%=96.53%  BRANCH%=93.21%  INSTRUCTION%=96.52%
+PILOT StringUtils.java: 1499 instrumented lines in XML  |  Ghost lines: 568
+Branch proxy: 86.88% balanced of 3970 branch-instrumented lines
+Worst method LINE missed: 13 (TypeUtils.getTypeArguments)
+
+FORMULA (conceptual): AllUses% = 100 × |{uses in U witnessed by tests}| ÷ |U|.
+JACOCO **ONLY** LOWER BOUND: executing a line does not prove every distinct **use** on that bytecode line was witnessed — you still need U from static analysis.
+
+PROXY REPORTED THIS RUN: LINE% = 96.5256% (weak stand-in until |U| exported)."	NO — JaCoCo does not emit All-Uses %; compute after exporting U and join rules.	"Method 1 (formal All-Uses % — not emitted by JaCoCo):
+  1) Static tool produces finite use set U (count |U|).
+  2) For each use u, map to required probes (lines/branches) in bytecode.
+  3) Mark u witnessed if this run’s jacoco.xml satisfies those probes (or use per-test exec merge).
+  4) AllUses% = 100 × (witnessed count) ÷ |U|.
+Method 2 (this repo **proxy only** — do not equate with AllUses%):
+  LINE% from root = 100 × 15780 ÷ (568+15780) = 96.5256% — reported here as execution witness strength, **not** |U|-relative coverage.
+Worked: formal AllUses% **not computed** without |U|; LINE% proxy = 96.53%."	Percentage (%)	AllUses% = 100 × |witnessed uses| ÷ |U|	"PASS: formal AllUses% ≥ 90% once |U| from static DU and witnesses joined
+WARN: 75–90% OR only JaCoCo LINE% proxy reported
+FAIL: <75% OR proxy abused as formal All-Uses without |U|
+
+Result: WARN — JaCoCo LINE%=96.53% is **not** formal All-Uses% — obtain |U| from static tool; proxy suggests strong line witness."

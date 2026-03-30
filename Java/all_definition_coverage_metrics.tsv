@@ -1,0 +1,106 @@
+Technique	Metric Used	Tool	Example Metric Value	Is Tool Emitting the Metric? (If not, how to calculate)	Method for Calculation	Units the Metric Emits	If Not Using Tool — Formula to Calculate	Description: How We Define Pass or Fail
+All Definition Coverage	All-Defs Coverage %	Static DU (ASM-DefUse / Spoon / ba-dua) + JaCoCo execution witness — NOT JaCoCo alone	"CRITICAL: JaCoCo jacoco.xml does **not** contain all-definitions or DUA counters — only LINE/BRANCH/INSTRUCTION.
+Example raw (executed — spring-petclinic report=""petclinic""):
+  Root LINE% = 94.2568% (missed=17, covered=279, executable lines=296)
+  Per-line PetValidator.java (illustrative def/use **lines**):
+  line 32: mi=0 ci=3 mb=0 cb=0
+  line 38: mi=0 ci=3 mb=0 cb=0
+  line 39: mi=0 ci=3 mb=0 cb=0
+  line 41: mi=0 ci=3 mb=0 cb=2
+  line 42: mi=0 ci=5 mb=0 cb=0
+  line 46: mi=0 ci=6 mb=0 cb=4
+  line 47: mi=0 ci=5 mb=0 cb=0
+  line 51: mi=0 ci=3 mb=0 cb=2
+  line 52: mi=0 ci=5 mb=0 cb=0
+  line 54: mi=0 ci=1 mb=0 cb=0
+  line 61: mi=0 ci=4 mb=0 cb=0
+  All lines show ci>0 — every **line** in PetValidator was executed in this run (LINE counter for file: missed=0 covered=11).
+
+HIGHLIGHT METRIC: All-Defs % requires a **definition set D** from static/data-flow tooling; **not** in jacoco.xml.
+Pilot join (conceptual): if |D|=12 for PetValidator and 12 defs witnessed → All-Defs%=100%."	NO — Derive: enumerate definitions D from static DU or ba-dua DUA export; mark def **witnessed** if test execution covers def-line and required use path (JaCoCo line/branch probes).	"Method 1: Run ba-dua / Baduino → coverage.xml DUA covered/total per scope.
+Method 2: Static DU list + JaCoCo: def line has ci>0 and path to use lines covered.
+Worked (JaCoCo-only proxy — **not** formal all-defs): PetValidator **11/11** lines with ci>0 → **line-level** execution complete for that class; true All-Defs% needs |D| from static tool."	Percentage (%); definition counts	AllDefs% = 100 × |witnessed definitions| ÷ |D|	"PASS: AllDefs% ≥ policy (e.g. 90%) on gated classes once |D| is from static/ba-dua
+WARN: 75–90% on gated classes OR only JaCoCo line proxy available (no |D|)
+FAIL: <75% on CRITICAL paths OR pilot class shows unexecuted def lines (ci=0)
+
+Result: PASS — JaCoCo pilot: PetValidator 11/11 lines with ci>0; project LINE% = 94.26% (formal AllDefs% still needs static definition set |D|)."
+All Definition Coverage	Data Path Correlation	Static DU graph + JaCoCo line/branch (mb,cb) + optional ba-dua	"DU **edges** (def line → use line) are **not** rows in jacoco.xml.
+
+JaCoCo raw used for **path feasibility** on branches (executed — PetValidator.java):
+  line 41: branch missed=0 covered=2
+  line 46: branch missed=0 covered=4
+  line 51: branch missed=0 covered=2
+  Lines 41, 46, 51 have cb>0 — both branch **outcomes** of predicates were exercised where instrumented.
+
+HIGHLIGHT: **Correlation** = static edge e is **covered** iff executed lines/branches satisfy e's path condition (join static + JaCoCo)."	NO — Build edge list offline; correlate with JaCoCo per-line mi/ci/mb/cb.	"1. Export def→use edges (file, defLine, useLine) from ASM-DefUse/Spoon.
+2. For each edge, map to required lines/branches.
+3. Edge correlated if all required probes have ci>0 (and cb>0 where branch required).
+Worked: line 46 `pet.isNew() && pet.getType() == null` — mb/cb show branch coverage on that line."	Edge counts; binary per edge; matrix optional	correlated(e) = 1 iff execution covers all probes on path(e)	"PASS: 100% of policy-mandatory DU edges correlated (proxy: all branch probes on pilot guards fully hit)
+WARN: gaps only in tier-2 edges OR partial mb>0 on non-critical guards
+FAIL: missing correlation on CRITICAL def→use edge (proxy: persistent mb>0 on pilot branch lines)
+
+Result: PASS — all 3 branch-probed PetValidator lines have mb=0 (both outcomes covered where probed)."
+All Definition Coverage	DU-Path Validation	Static DU-path enumeration + JaCoCo	"DU-path set P is **not** in jacoco.xml.
+
+Validation: each simple DU path maps to a sequence of line/branch probes; path **validated** if one test covers that sequence.
+
+JaCoCo provides: per-line mi/ci and branch mb/cb — inputs to path satisfaction checks.
+
+JaCoCo **proxy** (this report — not formal DU-path %):
+  Lines with branch probes (mb+cb>0): 36
+  Of those, lines with no missed branches (mb=0, cb>0): 23
+  → 63.89% of branch-instrumented lines have all branch sides covered (where mb+cb>0)."	NO — Enumerate path set P statically; validate with JaCoCo coverage on mapped probes.	"1. Choose DU-path criterion (e.g. all-defs, all-du-paths — team policy).
+2. For each path p ∈ P, compute required probe set S(p).
+3. p validated if ∃ test run with all probes in S(p) covered in JaCoCo.
+Worked: use PetValidator branch lines 41,46,51 with cb>0 as evidence branch paths were exercised."	Path counts; percentage validated	DUPathValid% = 100 × |{p ∈ P : validated(p)}| ÷ |P|	"PASS: ≥ target % on DU-path set P validated against JaCoCo probes (proxy: ≥85% of branch-instrumented lines fully hit project-wide)
+WARN: 70–85% proxy OR legacy package debt with dated plan
+FAIL: <70% proxy OR required path never validated
+
+Result: FAIL — proxy = 63.89% under 70% FAIL threshold."
+All Definition Coverage	Dead Data Identification	Static DU + JaCoCo ghost lines (mi>0, ci=0)	"**Dead / untested defs (execution proxy from JaCoCo):**
+  Ghost line: mi>0 and ci=0 — executable line never hit in this test run.
+
+Project-wide (this jacoco.xml):
+  Ghost lines: 17 of 296 executable lines → ghost rate = 5.7432% of lines
+  Top packages by ghost line count:
+  org/springframework/samples/petclinic: 10 ghost line(s)
+  org/springframework/samples/petclinic/owner: 5 ghost line(s)
+  org/springframework/samples/petclinic/system: 2 ghost line(s)
+
+**Not dead:** static unused value analysis (SpotBugs) may also flag dead stores — complementary."	PARTIAL — JaCoCo emits per-line missed instructions; **dead def** semantics need static DU to say *which* variable def is dead.	"1. List lines with mi>0, ci=0 from jacoco.xml (ghost lines).
+2. Intersect with static def sites — **untested definitions**.
+3. Static-only unreachable defs — separate SpotBugs/CFG pass.
+Worked: count ghost lines per package for backlog."	Integer counts (lines, defs)	untestedDefLines = |{ lines : mi>0 ∧ ci=0 ∧ line is a def site per static map }|	"PASS: 0 ghost lines on CRITICAL modules (proxy: 0 project-wide ghost lines in gated scope)
+WARN: bounded ghost count (e.g. 1–15 lines) with waiver backlog
+FAIL: large ghost population or growing ghosts on hot paths
+
+Result: WARN — 17 ghost lines — elevated; rate = 5.74%."
+All Definition Coverage	Null and Boundary Flow Analysis	JaCoCo branch probes + SpotBugs null patterns (NP_*) + optional Checker/NullAway	"JaCoCo (executed — PetValidator.java) — **null/boundary-relevant** lines with branches:
+  line 41: branch missed=0 covered=2
+  line 46: branch missed=0 covered=4
+  line 51: branch missed=0 covered=2
+
+Interpretation: **cb>0** on guard lines shows both outcomes were **hit** where JaCoCo recorded branch probes.
+
+**SpotBugs** (separate XML): NP_NULL_ON_SOME_PATH etc. — **not** in jacoco.xml."	PARTIAL — JaCoCo gives mb/cb on lines; **null safety** bugs from SpotBugs; full null **flow** may need NullAway.	"1. Identify guard lines (null checks, bounds) from source.
+2. Require mb and cb both >0 on feasible branches (or policy-specific).
+3. Run SpotBugs; triage NP_* on same classes.
+Worked: lines 41, 46, 51 show cb>0 (branch outcomes covered)."	Branch outcome counts; bug counts (SpotBugs)	boundary_ok(line) = (mb+cb>0) implies both outcomes exercised when feasible	"PASS: guards exercised + no open NP blockers on release path (proxy: no mb>0 on pilot null/boundary lines)
+WARN: one-sided branch on secondary guard OR SpotBugs NP_* open without test plan
+FAIL: null path never tested (mb>0 on CRITICAL guard)
+
+Result: PASS — all 3 sampled guard lines have mb=0 (JaCoCo) — run SpotBugs separately for NP_*."
+All Definition Coverage	Audit Trail Verification	JaCoCo report metadata + CI git SHA + tool versions	"JaCoCo XML (executed) — **sessioninfo** audit fields:
+  sessioninfo id=""mohammed_TUF-16205ea7"" start=""1774706295732"" dump=""1774706317569""
+  sessioninfo id=""mohammed_TUF-4c2d62ab"" start=""1774710817309"" dump=""1774710839805""
+  sessioninfo id=""mohammed_TUF-1b70cbca"" start=""1774723008942"" dump=""1774723031523""
+  report name=""petclinic""
+
+Additional CI audit (not in XML): git commit, maven coordinates, plugin versions, artifact hash."	YES — sessioninfo id/start/dump on <report>; full audit chain is CI policy + stored artifacts.	"1. Store jacoco.xml + static DU export + DUA/ba-dua XML if used with same build id.
+2. Verify sessioninfo dump timestamps align with test run.
+3. Pin report hash in SBOM or checksum file.
+Worked: 3 session dump(s) present in single merged report."	Session IDs; epoch ms timestamps; strings	audit_ok = (build SHA matches) ∧ (jacoco.xml hash matches stored) ∧ (tool versions logged)	"PASS: reproducible trail (sessioninfo + report name + CI SHA policy)
+WARN: minor metadata gap (e.g. single session) or missing companion static DU artifact hash
+FAIL: cannot tie coverage XML to build / no sessioninfo
+
+Result: PASS — 3 sessioninfo block(s); report name='petclinic'."

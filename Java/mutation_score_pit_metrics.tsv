@@ -1,0 +1,145 @@
+Technique	Metric Used	Tool	Example Metric Value	Is Tool Emitting the Metric? (If not, how to calculate)	Method for Calculation	Units the Metric Emits	If Not Using Tool — Formula to Calculate	Description: How We Define Pass or Fail
+Mutation Score	Logic Error Sensitivity	PIT (Pitest)	"PIT RAW (mutations.xml root): <mutations partial=""true""> — 143 <mutation> elements.
+
+STATUS AGGREGATE (executed — spring-petclinic):
+  KILLED=100  SURVIVED=33  NO_COVERAGE=10
+
+PER-MUTATOR KILL RATE (highlight: logic vs call-removal fault models):
+  NegateConditionalsMutator: generated=41, KILLED=37 → 90.24%
+  EmptyObjectReturnValsMutator: generated=41, KILLED=36 → 87.80%
+  VoidMethodCallMutator: generated=30, KILLED=8 → 26.67%
+  NullReturnValsMutator: generated=25, KILLED=16 → 64.00%
+
+SAMPLE XML FRAGMENT (attribute-level — same schema for every mutant):
+  <mutation detected='true' status='KILLED' numberOfTestsRun='1'>
+    <mutator>org.pitest...NegateConditionalsMutator</mutator>
+    <description>negated conditional</description>
+  </mutation>
+
+METRIC USED FOR THIS ROW: per-mutator kill % — e.g. NegateConditionalsMutator = 90.24% (primary logic-error proxy)."	NO — PIT emits per-mutation <mutator> and @status; there is no single field named Logic Error Sensitivity. Derive: groupby(mutator) → kill % per group.	"1. Run: mvn -f spring-petclinic/pom.xml -Pmetrics-pitest org.pitest:pitest-maven:mutationCoverage
+2. Open target/pit-reports/mutations.xml; confirm <mutations> and list of <mutation>.
+3. For each mutation, read @status and <mutator> (FQCN); map to short class name after last '.'.
+4. Group rows by mutator short name; for each group G: kill_rate(G) = 100 × count(status=KILLED) ÷ |G|.
+5. Compare logic-oriented mutators (NegateConditionals, Boolean*, Null return) vs VoidMethodCall (often integration noise).
+
+Worked example (this run): NegateConditionalsMutator 37/41 = 90.24%; VoidMethodCallMutator 8/30 = 26.67%."	Percentage (%) per mutator family; integer counts	kill_rate(mutator) = 100 × KILLED_count(mutator) ÷ generated_count(mutator)	"PASS: Primary logic mutator(s) in policy (e.g. NegateConditionals) have kill_rate ≥ 80%
+WARN: 60% ≤ kill_rate < 80% on logic mutators OR strong spread between mutator families
+FAIL: Logic mutator kill_rate < 60% or VoidMethodCall dominates failures without triage
+
+Result: WARN — NegateConditionalsMutator 90.24%; VoidMethodCallMutator 26.67% — check spread between families; partial='true'."
+Mutation Score	Test Rigor Assessment	PIT (Pitest)	"PIT CONSOLE (same campaign as mutations.xml):
+  Line Coverage (for mutated classes only): 274/281 (≈97.5%)
+  Generated 143 mutations  Killed 100 (70% headline)
+  Mutations with no coverage 10.  Test strength 75%
+
+DERIVED CHECK (from XML counts — must match console):
+  test_strength = 100 × KILLED ÷ (KILLED + SURVIVED) = 100 × 100 ÷ (100+33) = 75.19%
+
+RAW <mutation> fields supporting rigor per mutant:
+  numberOfTestsRun, detected, status, killingTest (when KILLED)"	PARTIAL — Console emits test strength % and line coverage on mutated classes; XML emits each mutation but not a <testStrength> element. Recalculate from KILLED/SURVIVED counts.	"Method 1: Read PIT console ""Test strength"" and ""Line Coverage (for mutated classes only)"".
+Method 2: From XML only: TS% = 100 × count(KILLED) ÷ (count(KILLED) + count(SURVIVED)).
+
+Worked: 100 × 100 ÷ 133 = 75.19% test strength; line coverage on mutated classes 274/281 from console."	Percentage (%); line ratio (covered lines / total lines on mutated classes)	test_strength = 100 × KILLED ÷ (KILLED + SURVIVED)	"PASS: Test strength ≥ 80% AND line coverage on mutated classes ≥ 95%
+WARN: 60% ≤ test strength < 80% OR partial=true on mutations.xml
+FAIL: Test strength < 60%
+
+Result: WARN — test strength 75.19%; line coverage on mutated lines ~98% (PASS); report partial=""true""."
+Mutation Score	Weak Spot Localization	PIT (Pitest)	"WEAK SPOT COUNTS (executed):
+  SURVIVED=33  NO_COVERAGE=10  TOTAL WEAK LOCATIONS (rows)=43
+
+TOP sourceFile BY SURVIVED COUNT:
+  PetController.java: 12
+  Owner.java: 5
+  OwnerController.java: 4
+  WebConfiguration.java: 4
+  VisitController.java: 3
+  PetValidator.java: 1
+
+TOP sourceFile BY NO_COVERAGE COUNT:
+  PetController.java: 5
+  OwnerController.java: 2
+  VisitController.java: 1
+  CacheConfiguration.java: 1
+  WelcomeController.java: 1
+
+EXAMPLE LOCALIZATION FIELDS (every weak mutant):
+  <sourceFile>PetController.java</sourceFile>
+  <lineNumber>101</lineNumber>
+  <mutatedMethod>initCreationForm</mutatedMethod>
+  <status>SURVIVED</status>
+  <mutator>…VoidMethodCallMutator</mutator>
+  <killingTest/>   (empty when not killed)"	NO — PIT does not emit a single 'weak spot index'. Derive: filter status + aggregate by sourceFile/lineNumber from XML and HTML report.	"1. Parse mutations.xml; filter @status ∈ {SURVIVED, NO_COVERAGE}.
+2. Bucket by (sourceFile, lineNumber, mutatedMethod); sort by frequency for backlog.
+3. For each SURVIVED row, read description + mutator to plan assertion or integration test.
+4. For NO_COVERAGE, add/extend tests to reach bytecode before expecting kills.
+
+Worked: 33 SURVIVED + 10 NO_COVERAGE = 43 rows; hottest file PetController.java (12 SURVIVED)."	Integer counts; file:line references	weak_spots = {{m | status ∈ {{SURVIVED, NO_COVERAGE}}}}; optional density per file = |weak ∩ file| ÷ generated_in_file	"PASS: NO_COVERAGE = 0 and SURVIVED ≤ 5% of generated mutants
+WARN: NO_COVERAGE ≤ 10 OR SURVIVED between 5% and 25%
+FAIL: NO_COVERAGE > 10 or SURVIVED > 25% of generated
+
+Result: WARN — 10 NO_COVERAGE, 33 SURVIVED (23.1% of 143); prioritize PetController.java (NO_COVERAGE) and PetController.java (SURVIVED)."
+Mutation Score	Boundary Mutant Analysis	PIT (Pitest)	"BOUNDARY / ARITHMETIC MUTATOR SLICE (MathMutator):
+  Generated=2  KILLED=0  SURVIVED=2  → kill rate 0.00%
+
+EXAMPLE (from report — OwnerController pagination):
+  description: Replaced integer subtraction with addition
+  status: SURVIVED
+
+NegateConditionalsMutator (branch boundary proxy): 37/41 = 90.24%"	NO — Derive by filtering <mutator> name and recomputing kill ratio for that subset.	"1. Filter <mutation> where <mutator> contains MathMutator (or policy-listed boundary mutators).
+2. boundary_kill% = 100 × KILLED ÷ count(MathMutator).
+3. Optionally cross-check NegateConditionals and return-value mutators on boundary-heavy methods.
+
+Worked: MathMutator 0/2 = 0%; both survived — pagination arithmetic not killed."	Percentage (%) on subset; integer mutant counts	boundary_kill% = 100 × KILLED_math ÷ generated_math	"PASS: Math/boundary mutator kill rate ≥ 70%
+WARN: 40–70%
+FAIL: < 40% (especially 0% with 2+ mutants)
+
+Result: FAIL — MathMutator 0.00% (0/2); add tests on boundary/math paths."
+Mutation Score	Change Resilience Testing	PIT (Pitest)	"HEADLINE MUTATION SCORE (kill rate including NO_COVERAGE in denominator):
+  69.93% = 100 × 100 ÷ 143
+
+COMPOSITION OF NON-KILLED:
+  SURVIVED=33  NO_COVERAGE=10  (non-killed total = 43)
+
+Console aligns: ""Generated 143 mutations Killed 100 (70%)"""	YES — Console prints overall killed %; XML supports identical ratio from status counts.	"Method 1: Use PIT console headline %.
+Method 2: mutations.xml — count(@status='KILLED') ÷ count(mutation) × 100.
+
+Worked: 100 × 100 ÷ 143 = 69.93%."	Percentage (%)	mutation_score = 100 × KILLED ÷ total_mutations	"PASS: Mutation score ≥ 80%
+WARN: 60% ≤ score < 80%
+FAIL: < 60%
+
+Result: WARN — 69.93% headline score; raise kills or reduce NO_COVERAGE/SURVIVED via tests."
+Mutation Score	Semantic Integrity Check	PIT (Pitest)	"SEMANTIC GAP PROXY — SURVIVED share among COVERED mutants (executed but not killed):
+  100 × SURVIVED ÷ (KILLED + SURVIVED) = 100 × 33 ÷ 133 = 24.81%
+
+INTERPRETATION: Tests executed mutated code but did not observe failure for 33 mutants
+(alternative: weak assertions on return values / void side effects).
+
+EXAMPLE SURVIVED CLUSTER (Owner.java — Assert::notNull removals survived in multiple rows):
+  VoidMethodCallMutator on addVisit — tests did not fail when Assert.notNull was removed"	NO — Derive from SURVIVED vs KILLED among executed mutants; optional manual triage by package.	"1. Count SURVIVED and KILLED from XML.
+2. semantic_survival% = 100 × SURVIVED ÷ (KILLED + SURVIVED) — only mutants that reached execution.
+3. Drill down: filter SURVIVED on domain package org.springframework.samples.petclinic.owner for business logic.
+
+Worked: 33 ÷ 133 = 24.81%."	Percentage (%)	semantic_survival = 100 × SURVIVED ÷ (KILLED + SURVIVED)	"PASS: semantic_survival ≤ 10%
+WARN: 10% < semantic_survival ≤ 25%
+FAIL: > 25%
+
+Result: WARN — semantic_survival = 24.81% at WARNING band; strengthen assertions on void-call/return paths."
+Mutation Score	Mutation Kill Rate %	PIT (Pitest)	"PRIMARY METRIC (same as headline mutation score this run):
+  Mutation Kill Rate = 69.9301%  (= 100 / 143)
+
+RAW ENUMERATION:
+  status=KILLED: 100
+  status=SURVIVED: 33
+  status=NO_COVERAGE: 10
+  Sum: 143 (must equal 143)
+
+Note: NO_COVERAGE counts as not killed — denominator is all generated mutants."	YES — PIT console prints kill %; XML provides per-row status to recompute to two decimal places.	"Method 1: PIT console ""Killed X (Y%)"".
+Method 2: XML aggregation — 100 × count(//mutation[@status='KILLED']) ÷ count(//mutation).
+
+Worked: 69.93%."	Percentage (%)	kill_rate = 100 × KILLED ÷ (KILLED + SURVIVED + NO_COVERAGE + other statuses)	"PASS: Kill rate ≥ 80%
+WARN: 60% ≤ kill rate < 80%
+FAIL: < 60%
+
+Result: WARN — 69.93%.
+
+AGGREGATE REPOSITORY HEALTH (this dataset): WARN — headline and test-strength in mid band; FAIL on boundary MathMutator slice only."

@@ -1,0 +1,21 @@
+<!-- Pitest Maven plugin — see https://pitest.org/ -->
+<plugin>
+  <groupId>org.pitest</groupId>
+  <artifactId>pitest-maven</artifactId>
+  <version>1.16.2</version>
+  <dependencies>
+    <dependency>
+      <groupId>org.pitest</groupId>
+      <artifactId>pitest-junit5-plugin</artifactId>
+      <version>1.2.1</version>
+    </dependency>
+  </dependencies>
+  <configuration>
+    <targetClasses>
+      <param>your.package.*</param>
+    </targetClasses>
+    <targetTests>
+      <param>your.package.*</param>
+    </targetTests>
+  </configuration>
+</plugin>
